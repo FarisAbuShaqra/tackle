@@ -204,6 +204,12 @@ body {
 .tk-btn:hover { background: var(--tk-surface-2); border-color: var(--tk-ink-faint); }
 .tk-btn svg { width: 15px; height: 15px; display: block; }
 
+/* theme toggle: moon in light mode (switch to dark), sun in dark mode */
+#tk-theme .tk-ic { width: 15px; height: 15px; display: block; }
+#tk-theme .tk-ic-sun { display: none; }
+:root[data-theme="dark"] #tk-theme .tk-ic-moon { display: none; }
+:root[data-theme="dark"] #tk-theme .tk-ic-sun { display: block; }
+
 .tk-board-host {
   flex: 1 1 auto;
   min-height: 0;

@@ -44,6 +44,8 @@
 
   var TEAM_COLORS = ['#c97849', '#b9a87a', '#7aa2c9', '#8fb07a', '#b07a9b', '#9b8fb0', '#b0a07a', '#7ab0b0'];
   var LABEL_COLORS = ['#c97849', '#b9a87a', '#7aa2c9', '#8fb07a', '#b07a9b', '#9b8fb0', '#c96a5a', '#7ab0b0'];
+  // Distinct avatar colours, handed out by assignee order until they run out.
+  var AVATAR_COLORS = ['#3b6fb0', '#2f8f6b', '#b0623b', '#8a5cb0', '#c0507f', '#4f8f3b', '#a7823a', '#3b94b0'];
   var TRACK_ICONS = ['layers', 'code', 'bug', 'rocket', 'book', 'spark', 'globe', 'cube', 'pen', 'chart'];
 
   var SORTS = [
@@ -802,7 +804,8 @@
 
     if (!ui.special) {
       children.push(h('button', { class: 'kb-menubtn' + (anyFilterActive() ? ' kb-active' : ''), title: 'Filter',
-        onclick: function (e) { openFilterMenu(e.currentTarget); } }, [svgEl('filter', 'kb-i-sm'), h('span', { text: 'Filter' })]));
+        onclick: function (e) { openFilterMenu(e.currentTarget); } }, [svgEl('filter', 'kb-i-sm'), h('span', { text: 'Filter' }),
+        filterCount() ? h('span', { class: 'kb-menu-count', text: String(filterCount()) }) : null]));
       children.push(h('button', { class: 'kb-menubtn', title: 'View options',
         onclick: function (e) { openViewMenu(e.currentTarget); } }, [svgEl('sliders', 'kb-i-sm'), h('span', { text: 'View' })]));
     }
@@ -1063,10 +1066,13 @@
     return h('span', { class: 'kb-av kb-av-empty', title: 'Unassigned' }, svgEl('user', 'kb-i-sm'));
   }
   function avatarColor(name) {
+    // Give each assignee a distinct colour by its position in the list, so names
+    // differ until the palette runs out. Fall back to a stable hash otherwise.
+    var i = state.assignees.indexOf(name);
+    if (i >= 0) return AVATAR_COLORS[i % AVATAR_COLORS.length];
     var hash = 0;
-    for (var i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) & 0xffffff;
-    var hue = hash % 360;
-    return 'hsl(' + hue + ',32%,42%)';
+    for (var j = 0; j < name.length; j++) hash = (hash * 31 + name.charCodeAt(j)) & 0xffffff;
+    return AVATAR_COLORS[hash % AVATAR_COLORS.length];
   }
 
   // ---- drag & drop ----
@@ -1435,14 +1441,14 @@
   function assigneeControl(task) {
     return h('button', { class: 'kb-propbtn', onclick: function (e) {
       var items = [{ section: 'Assignee' }];
-      items.push({ label: 'Unassigned', on: !task.assignee, onClick: function () { task.assignee = null; touch(task); commit(); } });
+      items.push({ label: 'Unassigned', icon: unassignedIcon(), on: !task.assignee, onClick: function () { task.assignee = null; touch(task); commit(); } });
       state.assignees.forEach(function (a) {
         items.push({ label: a, icon: avatar(a), on: task.assignee === a, onClick: function () { task.assignee = a; touch(task); commit(); } });
       });
       items.push({ divider: true });
       items.push({ label: 'Add person…', icon: svgEl('plus', 'kb-i-sm'), onClick: function () { addAssignee(task); } });
       popover(e.currentTarget, items);
-    } }, task.assignee ? [avatar(task.assignee), h('span', { text: task.assignee })] : [h('span', { class: 'kb-muted', text: 'Unassigned' })]);
+    } }, task.assignee ? [avatar(task.assignee), h('span', { text: task.assignee })] : [unassignedIcon(), h('span', { class: 'kb-muted', text: 'Unassigned' })]);
   }
   function dueControl(task) {
     var input = h('input', { type: 'date', class: 'kb-dateinput', value: task.due || '',
@@ -1697,6 +1703,11 @@
 
   // placeholders filled by later stages
   function anyFilterActive() { return typeof filtersActive === 'function' ? filtersActive() : false; }
+  function filterCount() {
+    var fl = state.ui.filters, n = 0;
+    ['assignee', 'priority', 'label', 'due', 'blocked'].forEach(function (k) { if (fl[k]) n++; });
+    return n;
+  }
   function openFilterMenu(anchor) { if (typeof filterMenu === 'function') filterMenu(anchor); }
   function openViewMenu(anchor) { if (typeof viewMenu === 'function') viewMenu(anchor); }
 
@@ -1756,8 +1767,14 @@
       var fl = state.ui.filters;
       function set(key, val) { fl[key] = (fl[key] === val ? null : val); commit(); rebuild(); }
 
+      // Nothing to filter if the current track has no tasks at all.
+      if (!trackTasks(state.ui.trackId).length) {
+        append(pop, h('div', { class: 'kb-pop-empty', text: 'Nothing to filter yet' }));
+        return;
+      }
+
       append(pop, h('div', { class: 'kb-pop-sec', text: 'Assignee' }));
-      append(pop, popItem('Unassigned', fl.assignee === '__none__', function () { set('assignee', '__none__'); }));
+      append(pop, popItem('Unassigned', fl.assignee === '__none__', function () { set('assignee', '__none__'); }, unassignedIcon()));
       state.assignees.forEach(function (a) {
         append(pop, popItem(a, fl.assignee === a, function () { set('assignee', a); }, avatar(a)));
       });
@@ -1793,7 +1810,7 @@
         append(pop, h('div', { class: 'kb-pop-item', onclick: function () {
           state.ui.filters = { assignee: null, priority: null, label: null, due: null, blocked: null };
           commit(); rebuild();
-        } }, [svgEl('x', 'kb-i-sm'), h('span', { text: 'Clear all filters' })]));
+        } }, [svgEl('x', 'kb-i-sm'), h('span', { text: 'Clear all' })]));
       }
     }
     rebuild();
@@ -1831,9 +1848,27 @@
     ]);
   }
 
+  // Floating elements (menus, modal) live outside .kb-app so they survive
+  // re-renders, so they would not inherit the palette. Copy the resolved --kb-*
+  // values from the live .kb-app onto the element so it is themed in any host.
+  var KB_VARS = ['--kb-bg', '--kb-bg-rail', '--kb-bg-panel', '--kb-bg-card', '--kb-bg-card-h',
+    '--kb-bg-col', '--kb-bg-input', '--kb-overlay', '--kb-ink', '--kb-ink-soft', '--kb-ink-faint',
+    '--kb-rule', '--kb-rule-soft', '--kb-accent', '--kb-warn', '--kb-danger', '--kb-ok', '--kb-info',
+    '--kb-prog', '--kb-radius'];
+  function applyThemeVars(el) {
+    var app = root && root.querySelector('.kb-app');
+    if (!app) return;
+    var cs = getComputedStyle(app);
+    KB_VARS.forEach(function (v) {
+      var val = cs.getPropertyValue(v);
+      if (val) el.style.setProperty(v, val.trim());
+    });
+  }
+
   // Shared popover placement + outside-click teardown.
   function placePop(pop, anchorEl) {
     document.body.appendChild(pop);
+    applyThemeVars(pop);
     var r = anchorEl.getBoundingClientRect();
     pop.style.top = (r.bottom + 6) + 'px';
     pop.style.left = r.left + 'px';
@@ -1904,7 +1939,8 @@
       h('div', { class: 'kb-modal-actions' }, actions)
     ]);
     var back = h('div', { class: 'kb-modal-back', onclick: function (e) { if (e.target === back) closeModal(); } }, modal);
-    (root || document.body).appendChild(back);
+    document.body.appendChild(back);
+    applyThemeVars(back);
     openModalEl = back;
     if (firstInput) setTimeout(function () { firstInput.focus(); }, 0);
 
@@ -1948,6 +1984,7 @@
       ]);
     }));
     document.body.appendChild(pop);
+    applyThemeVars(pop);
     var r = anchorEl.getBoundingClientRect();
     var top = r.bottom + 6, left = r.left;
     pop.style.top = top + 'px';
