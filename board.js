@@ -251,6 +251,10 @@
       profile: 'Me',
       assignees: ['Me'],
       labels: [],                 // workspace label palette [{name,color}]
+      // Names/labels seeded by sample data. These are the only ones garbage-
+      // collected when they fall out of use; anything the user adds is never here.
+      seededNames: [],
+      seededLabels: [],
       teams: [],                  // [{id,name,color,collapsed,tracks:[{id,name,key,icon,nextNum}]}]
       tasks: [],
       ui: {
@@ -291,6 +295,8 @@
     if (Array.isArray(raw.assignees)) s.assignees = raw.assignees.filter(function (a) { return typeof a === 'string'; });
     if (!s.assignees.length) s.assignees = ['Me'];
     if (Array.isArray(raw.labels)) s.labels = raw.labels.filter(function (l) { return l && typeof l.name === 'string'; });
+    if (Array.isArray(raw.seededNames)) s.seededNames = raw.seededNames.filter(function (a) { return typeof a === 'string'; });
+    if (Array.isArray(raw.seededLabels)) s.seededLabels = raw.seededLabels.filter(function (a) { return typeof a === 'string'; });
     if (Array.isArray(raw.teams)) {
       s.teams = raw.teams.map(function (t) {
         return {
@@ -748,8 +754,34 @@
       state.tasks = state.tasks.filter(function (t) { return ids.indexOf(t.trackId) < 0; });
       state.teams = state.teams.filter(function (t) { return t.id !== team.id; });
       if (!findTrack(state, state.ui.trackId)) state.ui.trackId = firstTrackId(state);
+      pruneSeeded();
       commit();
     });
+  }
+
+  // Drop sample-seeded names/labels that no remaining task uses. Only touches
+  // entries in seededNames/seededLabels, so a name or label the user added (and
+  // the profile) is never removed.
+  function pruneSeeded() {
+    if (Array.isArray(state.seededNames) && state.seededNames.length) {
+      var usedName = {};
+      state.tasks.forEach(function (t) { if (t.assignee) usedName[t.assignee] = true; });
+      state.seededNames = state.seededNames.filter(function (name) {
+        if (name === state.profile || usedName[name]) return true;
+        var i = state.assignees.indexOf(name);
+        if (i >= 0) state.assignees.splice(i, 1);
+        return false;
+      });
+    }
+    if (Array.isArray(state.seededLabels) && state.seededLabels.length) {
+      var usedLabel = {};
+      state.tasks.forEach(function (t) { (t.labels || []).forEach(function (l) { if (l && l.name) usedLabel[l.name] = true; }); });
+      state.seededLabels = state.seededLabels.filter(function (ln) {
+        if (usedLabel[ln]) return true;
+        state.labels = state.labels.filter(function (l) { return l.name !== ln; });
+        return false;
+      });
+    }
   }
   function confirmDeleteTrack(team, tr, anchorEl) {
     confirmPopover(anchorEl, 'Delete “' + tr.name + '” and all its tasks?', function () {

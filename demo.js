@@ -101,6 +101,10 @@
       profile: 'Me',
       assignees: ['Me', 'Sam', 'Alex', 'Jordan'],
       labels: LABELS.map(function (l) { return { name: l.name, color: l.color }; }),
+      // Mark the sample names/labels so they can be cleaned up when unused.
+      // 'Me' is the profile and is never seeded.
+      seededNames: ['Sam', 'Alex', 'Jordan'],
+      seededLabels: LABELS.map(function (l) { return l.name; }),
       teams: [
         { id: 'tk-team-product', name: 'Product', color: '#7aa2c9', collapsed: false, tracks: [
           { id: 'tk-web', name: 'Website', key: 'WEB', icon: 'globe', nextNum: 7 },
