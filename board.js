@@ -861,7 +861,7 @@
     var host = h('div', { class: 'kb-view' });
     var ui = state.ui;
 
-    // Nothing anywhere yet → onboarding with demo loader.
+    // Nothing anywhere yet -> onboarding with demo loader.
     if (!state.teams.length && !state.tasks.length) {
       host.appendChild(renderOnboarding());
       return host;
@@ -1230,90 +1230,143 @@
     // Edges blocker -> blocked, both endpoints in scope.
     var edges = [];
     visible.forEach(function (t) {
-      t.blockedBy.forEach(function (bid) {
-        if (inScope[bid]) edges.push({ from: bid, to: t.id });
-      });
+      t.blockedBy.forEach(function (bid) { if (inScope[bid]) edges.push({ from: bid, to: t.id }); });
     });
 
     if (!edges.length) {
       return h('div', { class: 'kb-empty' }, [
         h('p', { class: 'kb-empty-title', text: 'No dependencies' }),
-        h('p', { class: 'kb-empty-sub', text: 'Link tasks with "Blocked by" in the task panel, and the graph will chart blockers on the left and the tasks they block on the right.' })
+        h('p', { class: 'kb-empty-sub', text: 'Link tasks with "Blocked by" in the task panel. The graph charts blockers at the top and the tasks they block below.' })
       ]);
     }
 
-    // Nodes that take part in at least one edge.
     var nodeSet = {};
     edges.forEach(function (e) { nodeSet[e.from] = true; nodeSet[e.to] = true; });
-    var nodes = Object.keys(nodeSet).map(function (id) { return inScope[id]; });
 
-    // Longest-path layering by in-scope blockers (graph is acyclic by construction).
+    var parents = {}, undirected = {};
+    Object.keys(nodeSet).forEach(function (id) { parents[id] = []; undirected[id] = []; });
+    edges.forEach(function (e) {
+      parents[e.to].push(e.from);
+      undirected[e.from].push(e.to); undirected[e.to].push(e.from);
+    });
+
+    // Longest-path layering: a blocker always sits in a shallower layer than
+    // what it blocks (the graph is acyclic by construction).
     var depth = {};
     function depthOf(id) {
       if (depth[id] != null) return depth[id];
-      depth[id] = 0; // guard
-      var t = inScope[id], d = 0;
-      t.blockedBy.forEach(function (bid) { if (inScope[bid] && nodeSet[bid]) d = Math.max(d, depthOf(bid) + 1); });
+      depth[id] = 0;
+      var d = 0;
+      parents[id].forEach(function (p) { d = Math.max(d, depthOf(p) + 1); });
       depth[id] = d;
       return d;
     }
-    nodes.forEach(function (t) { depthOf(t.id); });
+    Object.keys(nodeSet).forEach(depthOf);
 
-    var NODE_W = 184, NODE_H = 54, COL_PITCH = 264, ROW_PITCH = 74, PAD = 28;
-    var cols = {};
-    nodes.forEach(function (t) { (cols[depth[t.id]] = cols[depth[t.id]] || []).push(t); });
-    var colKeys = Object.keys(cols).map(Number).sort(function (a, b) { return a - b; });
+    // Weakly-connected components so separate chains lay out independently.
+    var comp = {}, comps = [];
+    Object.keys(nodeSet).forEach(function (id) {
+      if (comp[id] != null) return;
+      var ci = comps.length, q = [id], members = [];
+      comp[id] = ci;
+      while (q.length) {
+        var x = q.shift(); members.push(x);
+        undirected[x].forEach(function (y) { if (comp[y] == null) { comp[y] = ci; q.push(y); } });
+      }
+      comps.push(members);
+    });
 
-    var pos = {};
-    var maxRows = 0;
-    colKeys.forEach(function (c) {
-      var list = cols[c];
-      list.sort(function (a, b) { return a.num - b.num; });
-      maxRows = Math.max(maxRows, list.length);
-      list.forEach(function (t, i) {
-        pos[t.id] = { x: PAD + c * COL_PITCH, y: PAD + i * ROW_PITCH };
+    var NODE_W = 200, NODE_H = 70, COL_GAP = 26, ROW_PITCH = 110, PAD = 16;
+    var PITCH = NODE_W + COL_GAP;
+    var flow = h('div', { class: 'kb-graph-flow' });
+
+    comps.forEach(function (members, ci) {
+      var layers = {};
+      members.forEach(function (id) { (layers[depth[id]] = layers[depth[id]] || []).push(id); });
+      var layerKeys = Object.keys(layers).map(Number).sort(function (a, b) { return a - b; });
+
+      // Horizontal placement: each node centres under the average of its
+      // blockers; siblings spread side by side, the whole layer kept centred.
+      var localX = {};
+      layerKeys.forEach(function (dk) {
+        var ids = layers[dk].slice().sort(function (a, b) { return inScope[a].num - inScope[b].num; });
+        var want = ids.map(function (id) {
+          var ps = parents[id].filter(function (p) { return comp[p] === ci && depth[p] < dk && localX[p] != null; });
+          if (!ps.length) return null;
+          return ps.reduce(function (s2, p) { return s2 + localX[p]; }, 0) / ps.length;
+        });
+        var order = ids.map(function (id, i) { return { id: id, d: want[i], i: i }; }).sort(function (a, b) {
+          var da = a.d == null ? a.i * PITCH : a.d, db = b.d == null ? b.i * PITCH : b.d;
+          return da - db || a.i - b.i;
+        });
+        var packed = [];
+        order.forEach(function (o, k) {
+          var base = o.d == null ? (k ? packed[k - 1] + PITCH : 0) : o.d;
+          packed.push(k ? Math.max(base, packed[k - 1] + PITCH) : base);
+        });
+        var placed = [];
+        order.forEach(function (o, k) { if (o.d != null) placed.push(o.d - packed[k]); });
+        if (placed.length) {
+          var shift = placed.reduce(function (s2, v) { return s2 + v; }, 0) / placed.length;
+          packed = packed.map(function (x) { return x + shift; });
+        }
+        order.forEach(function (o, k) { localX[o.id] = packed[k]; });
       });
-    });
 
-    var width = PAD * 2 + (colKeys.length - 1) * COL_PITCH + NODE_W;
-    var height = PAD * 2 + Math.max(1, maxRows) * ROW_PITCH;
+      var minX = Infinity, maxX = -Infinity;
+      members.forEach(function (id) { minX = Math.min(minX, localX[id]); maxX = Math.max(maxX, localX[id] + NODE_W); });
+      var maxDepth = layerKeys[layerKeys.length - 1];
+      var compW = (maxX - minX) + PAD * 2;
+      var compH = maxDepth * ROW_PITCH + NODE_H + PAD * 2;
 
-    var svg = s('svg', { class: 'kb-graph-svg', width: width, height: height, viewBox: '0 0 ' + width + ' ' + height });
-    svg.appendChild(s('defs', {}, s('marker', {
-      id: 'kb-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse'
-    }, s('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--kb-rule)' }))));
+      var pos = {};
+      members.forEach(function (id) { pos[id] = { x: PAD + (localX[id] - minX), y: PAD + depth[id] * ROW_PITCH }; });
 
-    // edges
-    edges.forEach(function (e) {
-      var a = pos[e.from], b = pos[e.to];
-      if (!a || !b) return;
-      var x1 = a.x + NODE_W, y1 = a.y + NODE_H / 2, x2 = b.x, y2 = b.y + NODE_H / 2;
-      var mx = (x1 + x2) / 2;
-      var blockerOpen = !isResolved(inScope[e.from].status);
-      svg.appendChild(s('path', {
-        d: 'M' + x1 + ',' + y1 + ' C' + mx + ',' + y1 + ' ' + mx + ',' + y2 + ' ' + x2 + ',' + y2,
-        fill: 'none', stroke: 'var(--kb-rule)', 'stroke-width': blockerOpen ? 1.8 : 1.2,
-        'stroke-dasharray': blockerOpen ? '' : '4 3', 'marker-end': 'url(#kb-arrow)'
-      }));
-    });
+      var svg = s('svg', { class: 'kb-graph-svg', width: compW, height: compH, viewBox: '0 0 ' + compW + ' ' + compH });
+      svg.appendChild(s('defs', {}, s('marker', {
+        id: 'kb-arrow-' + ci, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto'
+      }, s('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--kb-ink-faint)' }))));
 
-    // nodes
-    nodes.forEach(function (t) {
-      var p = pos[t.id], color = graphStatusColor(t.status);
-      var g = s('g', { class: 'kb-gnode', transform: 'translate(' + p.x + ',' + p.y + ')', onclick: function () { openPanel(t.id); } });
-      g.appendChild(s('title', { text: taskCode(t) + '  ' + (t.title || 'Untitled') }));
-      g.appendChild(s('rect', { class: 'kb-gnbox', x: 0, y: 0, width: NODE_W, height: NODE_H, rx: 7, fill: 'var(--kb-bg-card)', stroke: 'var(--kb-rule)' }));
-      g.appendChild(s('rect', { x: 0, y: 0, width: 3, height: NODE_H, rx: 1.5, fill: color }));
-      g.appendChild(s('text', { x: 12, y: 21, class: 'kb-gn-code', fill: 'var(--kb-ink-soft)', text: taskCode(t) + (isBlocked(t) ? '  🔒' : '') }));
-      g.appendChild(s('text', { x: 12, y: 39, class: 'kb-gn-title', fill: 'var(--kb-ink)', text: truncate(t.title || 'Untitled', 24) }));
-      svg.appendChild(g);
+      // Edges flow downward: blocker bottom -> blocked top.
+      edges.forEach(function (e) {
+        if (comp[e.from] !== ci) return;
+        var a = pos[e.from], b = pos[e.to];
+        if (!a || !b) return;
+        var x1 = a.x + NODE_W / 2, y1 = a.y + NODE_H, x2 = b.x + NODE_W / 2, y2 = b.y;
+        var span = depth[e.to] - depth[e.from];
+        var my1 = y1 + (y2 - y1) * 0.45, my2 = y2 - (y2 - y1) * 0.45;
+        var bow = span > 1 ? (x2 >= x1 ? 1 : -1) * (NODE_W * 0.55) : 0;
+        var open = !isResolved(inScope[e.from].status);
+        svg.appendChild(s('path', {
+          d: 'M' + x1 + ',' + y1 + ' C' + (x1 + bow) + ',' + my1 + ' ' + (x2 + bow) + ',' + my2 + ' ' + x2 + ',' + y2,
+          fill: 'none', stroke: 'var(--kb-rule)', 'stroke-width': open ? 1.8 : 1.2,
+          'stroke-dasharray': open ? '' : '4 3', 'marker-end': 'url(#kb-arrow-' + ci + ')'
+        }));
+      });
+
+      members.forEach(function (id) {
+        var t = inScope[id], p = pos[id], color = graphStatusColor(t.status);
+        var g = s('g', { class: 'kb-gnode', transform: 'translate(' + p.x + ',' + p.y + ')', onclick: function () { openPanel(t.id); } });
+        g.appendChild(s('title', { text: taskCode(t) + '  ' + (t.title || 'Untitled') }));
+        g.appendChild(s('rect', { class: 'kb-gnbox', x: 0, y: 0, width: NODE_W, height: NODE_H, rx: 8, fill: 'var(--kb-bg-card)', stroke: 'var(--kb-rule)' }));
+        var fo = s('foreignObject', { x: 0, y: 0, width: NODE_W, height: NODE_H });
+        var codeRow = h('div', { class: 'kb-gcard-code' }, [h('span', { text: taskCode(t) })]);
+        if (isBlocked(t)) codeRow.appendChild(svgEl('lock', 'kb-i-sm'));
+        var card = h('div', { class: 'kb-gcard', style: 'border-left:3px solid ' + color }, [
+          codeRow,
+          h('div', { class: 'kb-gcard-title', title: t.title || 'Untitled', text: t.title || 'Untitled' })
+        ]);
+        fo.appendChild(card);
+        g.appendChild(fo);
+        svg.appendChild(g);
+      });
+
+      flow.appendChild(svg);
     });
 
     return h('div', { class: 'kb-graph' }, [
-      h('div', { class: 'kb-graph-legend' }, [
-        h('span', { text: 'Blockers' }), svgEl('chevron', 'kb-i-sm'), h('span', { text: 'Blocked' })
-      ]),
-      h('div', { class: 'kb-graph-scroll' }, svg)
+      h('div', { class: 'kb-graph-legend' }, [h('span', { text: 'Blockers at the top, blocked tasks below' })]),
+      h('div', { class: 'kb-graph-scroll' }, flow)
     ]);
   }
 
@@ -1709,7 +1762,7 @@
     render();
   }
 
-  // New task → inline composer in a column (default: To do). If there's no track
+  // New task -> inline composer in a column (default: To do). If there's no track
   // yet, fall back to creating a team/track inline first.
   function newTask(status) {
     var tr = currentTrack();

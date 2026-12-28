@@ -58,7 +58,11 @@ Tackle's board is a single module with no dependencies. Mount it into any elemen
   Board.mount(document.getElementById('board'), {
     load:  function () { return JSON.parse(localStorage.getItem('board') || 'null'); },
     save:  function (data) { localStorage.setItem('board', JSON.stringify(data)); },
-    today: function () { return new Date().toISOString().slice(0, 10); }
+    today: function () {
+      // local date as YYYY-MM-DD (not UTC)
+      var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    }
   });
 </script>
 ```

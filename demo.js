@@ -25,7 +25,9 @@
     { name: 'bug', color: '#c96a5a' },
     { name: 'feature', color: '#8fb07a' },
     { name: 'design', color: '#b07a9b' },
-    { name: 'infra', color: '#7aa2c9' }
+    { name: 'infra', color: '#7aa2c9' },
+    { name: 'docs', color: '#c9a24b' },
+    { name: 'chore', color: '#8f8f9b' }
   ];
   function labels(names) {
     return names.map(function (n) {
@@ -50,50 +52,104 @@
     var t = today();
     var now = new Date().toISOString();
 
-    var tasks = [
-      // Website (WEB)
-      { id: 'tk-web-redesign', trackId: 'tk-web', num: 1, order: 1, title: 'Redesign the marketing landing page',
-        description: 'New hero, clearer value prop, and a pricing section that actually converts.',
-        status: 'inprogress', priority: 'high', assignee: 'Sam', due: addDays(t, 3), labels: labels(['design', 'feature']),
-        subtasks: subs([['Hero copy', true], ['Pricing table', false], ['Mobile layout', false], ['Final review', false]]), comments: comments(1), blockedBy: [] },
-      { id: 'tk-web-nav', trackId: 'tk-web', num: 2, order: 2, title: 'Fix nav flicker on first paint',
-        description: 'The top nav jumps once fonts load. Reserve space or preload.',
-        status: 'todo', priority: 'medium', assignee: 'Me', due: addDays(t, -2), labels: labels(['bug']), subtasks: [], comments: [], blockedBy: [] },
-      { id: 'tk-web-dark', trackId: 'tk-web', num: 3, order: 3, title: 'Add dark-mode toggle',
-        description: '', status: 'backlog', priority: 'low', assignee: null, due: null, labels: labels(['feature']), subtasks: [], comments: [], blockedBy: [] },
-      { id: 'tk-web-audit', trackId: 'tk-web', num: 4, order: 4, title: 'Audit page weight',
+    // Website (WEB) — 15 tasks, 2–4 per column, with a 5-task dependency chain:
+    // design tokens -> component library -> landing redesign -> pricing -> launch.
+    var web = [
+      // Backlog (3)
+      { id: 'tk-web-pricing', trackId: 'tk-web', num: 1, order: 1, title: 'Add a pricing section',
+        description: 'Three tiers with a monthly/annual switch.',
+        status: 'backlog', priority: 'medium', assignee: 'Alex', due: addDays(t, 9), labels: labels(['feature', 'design']),
+        subtasks: [], comments: [], blockedBy: ['tk-web-redesign'] },
+      { id: 'tk-web-launch', trackId: 'tk-web', num: 2, order: 2, title: 'Launch the new marketing site',
+        description: 'Cut over DNS once the redesign and pricing ship.',
+        status: 'backlog', priority: 'high', assignee: 'Jordan', due: addDays(t, 14), labels: labels(['feature']),
+        subtasks: [], comments: [], blockedBy: ['tk-web-pricing'] },
+      { id: 'tk-web-darkmode', trackId: 'tk-web', num: 3, order: 3, title: 'Add a dark-mode toggle',
+        description: '', status: 'backlog', priority: 'low', assignee: null, due: null, labels: labels(['feature']),
+        subtasks: [], comments: [], blockedBy: [] },
+
+      // To do (3)
+      { id: 'tk-web-redesign', trackId: 'tk-web', num: 4, order: 4, title: 'Redesign the landing page',
+        description: 'New hero, a clearer value proposition, and a pricing section that converts. Keep the page under 1 MB.',
+        status: 'todo', priority: 'high', assignee: 'Sam', due: addDays(t, 5), labels: labels(['design', 'feature']),
+        subtasks: subs([['Hero copy', true], ['Pricing table', false], ['Mobile layout', false], ['Final review', false]]),
+        comments: comments(2), blockedBy: ['tk-web-complib'] },
+      { id: 'tk-web-navflicker', trackId: 'tk-web', num: 5, order: 5, title: 'Fix nav flicker on first paint',
+        description: 'The top nav jumps once the web font loads. Reserve space or preload it.',
+        status: 'todo', priority: 'medium', assignee: 'Me', due: addDays(t, -2), labels: labels(['bug']),
+        subtasks: [], comments: [], blockedBy: [] },
+      { id: 'tk-web-webdocs', trackId: 'tk-web', num: 6, order: 6, title: 'Write setup docs for the web client',
+        description: '', status: 'todo', priority: 'low', assignee: null, due: addDays(t, 7), labels: labels(['docs']),
+        subtasks: [], comments: [], blockedBy: [] },
+
+      // In progress (3)
+      { id: 'tk-web-complib', trackId: 'tk-web', num: 7, order: 7, title: 'Rebuild the component library',
+        description: 'Move buttons, inputs and cards onto the new design tokens.',
+        status: 'inprogress', priority: 'high', assignee: 'Sam', due: addDays(t, 3), labels: labels(['feature']),
+        subtasks: subs([['Buttons', true], ['Inputs', false], ['Cards', false]]), comments: comments(1), blockedBy: ['tk-web-tokens'] },
+      { id: 'tk-web-lighthouse', trackId: 'tk-web', num: 8, order: 8, title: 'Improve the Lighthouse score',
+        description: '', status: 'inprogress', priority: 'medium', assignee: 'Alex', due: addDays(t, 1), labels: labels(['infra']),
+        subtasks: [], comments: [], blockedBy: [] },
+      { id: 'tk-web-search', trackId: 'tk-web', num: 9, order: 9, title: 'Add search to the help centre',
+        description: '', status: 'inprogress', priority: 'medium', assignee: 'Jordan', due: addDays(t, 6), labels: labels(['feature']),
+        subtasks: [], comments: [], blockedBy: [] },
+
+      // In review (2)
+      { id: 'tk-web-weight', trackId: 'tk-web', num: 10, order: 10, title: 'Audit the page weight',
         description: 'Images are 2.1 MB on the home page.',
         status: 'inreview', priority: 'medium', assignee: 'Alex', due: addDays(t, 1), labels: labels(['infra']),
-        subtasks: subs([['Compress images', true], ['Defer scripts', true]]), comments: comments(2), blockedBy: ['tk-web-redesign'] },
-      { id: 'tk-web-cookie', trackId: 'tk-web', num: 5, order: 5, title: 'Ship cookie banner',
-        description: '', status: 'done', priority: 'medium', assignee: 'Sam', due: addDays(t, -5), labels: [], subtasks: [], comments: [], blockedBy: [] },
-      { id: 'tk-web-jquery', trackId: 'tk-web', num: 6, order: 6, title: 'Old jQuery carousel',
-        description: 'Dropped in favour of CSS scroll-snap.', status: 'cancelled', priority: 'none', assignee: null, due: null, labels: [], subtasks: [], comments: [], blockedBy: [] },
+        subtasks: subs([['Compress images', true], ['Defer third-party scripts', false]]), comments: comments(2), blockedBy: [] },
+      { id: 'tk-web-a11y', trackId: 'tk-web', num: 11, order: 11, title: 'Accessibility pass on the forms',
+        description: 'Labels, focus order and error messaging.',
+        status: 'inreview', priority: 'high', assignee: 'Me', due: addDays(t, 0), labels: labels(['design']),
+        subtasks: [], comments: comments(1), blockedBy: ['tk-web-redesign'] },
 
-      // Mobile App (APP)
-      { id: 'tk-app-offline', trackId: 'tk-app', num: 1, order: 7, title: 'Offline draft sync',
+      // Done (2)
+      { id: 'tk-web-tokens', trackId: 'tk-web', num: 12, order: 12, title: 'Set up design tokens',
+        description: 'Colour, spacing and type scales as CSS variables.',
+        status: 'done', priority: 'medium', assignee: 'Sam', due: addDays(t, -6), labels: labels(['chore', 'design']),
+        subtasks: [], comments: [], blockedBy: [] },
+      { id: 'tk-web-cookie', trackId: 'tk-web', num: 13, order: 13, title: 'Ship the cookie consent banner',
+        description: '', status: 'done', priority: 'medium', assignee: 'Jordan', due: addDays(t, -4), labels: labels(['chore']),
+        subtasks: [], comments: [], blockedBy: [] },
+
+      // Cancelled (2)
+      { id: 'tk-web-carousel', trackId: 'tk-web', num: 14, order: 14, title: 'Replace the jQuery carousel',
+        description: 'Dropped in favour of CSS scroll-snap.', status: 'cancelled', priority: 'none', assignee: null, due: null,
+        labels: labels(['chore']), subtasks: [], comments: [], blockedBy: [] },
+      { id: 'tk-web-ie11', trackId: 'tk-web', num: 15, order: 15, title: 'Drop IE11 support',
+        description: '', status: 'cancelled', priority: 'none', assignee: null, due: null, labels: labels(['chore']),
+        subtasks: [], comments: [], blockedBy: [] }
+    ];
+
+    var app = [
+      { id: 'tk-app-offline', trackId: 'tk-app', num: 1, order: 16, title: 'Offline draft sync',
         description: 'Drafts must survive airplane mode.',
         status: 'inprogress', priority: 'urgent', assignee: 'Jordan', due: addDays(t, 2), labels: labels(['feature']),
         subtasks: subs([['Queue writes', true], ['Conflict resolution', false]]), comments: comments(3), blockedBy: [] },
-      { id: 'tk-app-crash', trackId: 'tk-app', num: 2, order: 8, title: 'Crash on rotate (Android 13)',
-        description: '', status: 'todo', priority: 'high', assignee: 'Me', due: addDays(t, 0), labels: labels(['bug']), subtasks: [], comments: comments(1), blockedBy: [] },
-      { id: 'tk-app-onboard', trackId: 'tk-app', num: 3, order: 9, title: 'Onboarding carousel',
-        description: '', status: 'backlog', priority: 'low', assignee: null, due: null, labels: labels(['design']), subtasks: [], comments: [], blockedBy: [] },
-      { id: 'tk-app-push', trackId: 'tk-app', num: 4, order: 10, title: 'Push notification opt-in',
-        description: '', status: 'inreview', priority: 'medium', assignee: 'Alex', due: addDays(t, 4), labels: labels(['feature']), subtasks: [], comments: [], blockedBy: ['tk-app-offline'] },
+      { id: 'tk-app-crash', trackId: 'tk-app', num: 2, order: 17, title: 'Crash on rotate (Android 13)',
+        description: '', status: 'todo', priority: 'high', assignee: 'Me', due: addDays(t, 0), labels: labels(['bug']),
+        subtasks: [], comments: comments(1), blockedBy: [] },
+      { id: 'tk-app-push', trackId: 'tk-app', num: 3, order: 18, title: 'Push notification opt-in',
+        description: '', status: 'inreview', priority: 'medium', assignee: 'Alex', due: addDays(t, 4), labels: labels(['feature']),
+        subtasks: [], comments: [], blockedBy: ['tk-app-offline'] }
+    ];
 
-      // API (API)
-      { id: 'tk-api-rate', trackId: 'tk-api', num: 1, order: 11, title: 'Rate-limit the public endpoints',
+    var api = [
+      { id: 'tk-api-rate', trackId: 'tk-api', num: 1, order: 19, title: 'Rate-limit the public endpoints',
         description: 'Token bucket, 100 req/min per key.',
         status: 'todo', priority: 'high', assignee: 'Jordan', due: addDays(t, 6), labels: labels(['infra']),
         subtasks: subs([['Design', true], ['Implement', false], ['Load test', false]]), comments: [], blockedBy: ['tk-api-drift'] },
-      { id: 'tk-api-v1', trackId: 'tk-api', num: 2, order: 12, title: 'Deprecate v1 auth',
-        description: '', status: 'backlog', priority: 'medium', assignee: null, due: null, labels: labels(['infra']), subtasks: [], comments: [], blockedBy: [] },
-      { id: 'tk-api-drift', trackId: 'tk-api', num: 3, order: 13, title: 'OpenAPI spec drift',
-        description: '', status: 'inprogress', priority: 'medium', assignee: 'Me', due: addDays(t, -1), labels: labels(['bug']), subtasks: [], comments: comments(1), blockedBy: [] }
+      { id: 'tk-api-v1', trackId: 'tk-api', num: 2, order: 20, title: 'Deprecate v1 auth',
+        description: '', status: 'backlog', priority: 'medium', assignee: null, due: null, labels: labels(['infra']),
+        subtasks: [], comments: [], blockedBy: [] },
+      { id: 'tk-api-drift', trackId: 'tk-api', num: 3, order: 21, title: 'OpenAPI spec drift',
+        description: '', status: 'inprogress', priority: 'medium', assignee: 'Me', due: addDays(t, -1), labels: labels(['bug']),
+        subtasks: [], comments: comments(1), blockedBy: [] }
     ];
 
-    tasks.forEach(function (t) { t.trashed = false; t.createdAt = now; t.updatedAt = now; });
+    var tasks = web.concat(app, api);
+    tasks.forEach(function (tk) { tk.trashed = false; tk.createdAt = now; tk.updatedAt = now; });
 
     return {
       v: 1,
@@ -107,8 +163,8 @@
       seededLabels: LABELS.map(function (l) { return l.name; }),
       teams: [
         { id: 'tk-team-product', name: 'Product', color: '#7aa2c9', collapsed: false, tracks: [
-          { id: 'tk-web', name: 'Website', key: 'WEB', icon: 'globe', nextNum: 7 },
-          { id: 'tk-app', name: 'Mobile App', key: 'APP', icon: 'rocket', nextNum: 5 }
+          { id: 'tk-web', name: 'Website', key: 'WEB', icon: 'globe', nextNum: 16 },
+          { id: 'tk-app', name: 'Mobile App', key: 'APP', icon: 'rocket', nextNum: 4 }
         ] },
         { id: 'tk-team-platform', name: 'Platform', color: '#8fb07a', collapsed: false, tracks: [
           { id: 'tk-api', name: 'API', key: 'API', icon: 'code', nextNum: 4 }

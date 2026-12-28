@@ -127,6 +127,67 @@
 /* graph node labels: board.css sets these to serif; Tackle uses one sans font */
 .kb-graph-svg text { font-family: var(--tk-font); }
 
+/* sidebar track rows: right-align the key; the hover edit/del buttons float
+   over the right edge so they reserve no space when hidden */
+.kb-track { position: relative; padding-right: 10px; }
+.kb-track-key { margin-left: auto; transition: opacity 0.1s ease; }
+.kb-track .kb-row-edit,
+.kb-track .kb-row-del { position: absolute; top: 50%; transform: translateY(-50%); }
+.kb-track .kb-row-del { right: 6px; }
+.kb-track .kb-row-edit { right: 28px; }
+.kb-track:hover .kb-track-key { opacity: 0; }
+
+/* label text: board.js colours it with the label's own colour, which fails AA
+   on the light card. Use a themed ink that meets AA in both themes; the dot
+   keeps the label colour. */
+.kb-app .kb-chip { color: var(--kb-ink-soft) !important; }
+
+/* dependency graph: top-to-bottom flow; each chain is its own SVG so they sit
+   side by side and wrap, centred in the available space. */
+.kb-graph-flow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 32px;
+  padding: 18px;
+  box-sizing: border-box;
+  width: 100%;
+}
+.kb-graph-svg { display: block; overflow: visible; }
+.kb-gnode { cursor: pointer; }
+.kb-gnode .kb-gnbox { transition: stroke 0.1s ease; }
+.kb-gnode:hover .kb-gnbox { stroke: var(--kb-accent); }
+.kb-gcard {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 8px 10px 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden;
+}
+.kb-gcard-code {
+  font-size: 0.7rem;
+  color: var(--kb-ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.kb-gcard-code .kb-i { width: 12px; height: 12px; flex: 0 0 auto; }
+.kb-gcard-title {
+  font-size: 0.82rem;
+  color: var(--kb-ink);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* visible buoy-orange focus ring for keyboard users, inside the board and host */
 .kb-app :focus-visible,
 .tk-shell :focus-visible,
