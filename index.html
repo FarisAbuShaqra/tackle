@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tackle</title>
+  <meta name="description" content="Tackle your tasks. Local-first, no account.">
+
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <meta name="theme-color" content="#eef2f7">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Tackle">
+  <meta property="og:description" content="Tackle your tasks. Local-first, no account.">
+  <meta property="og:image" content="assets/social-1280x640.png">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- board.css first, then theme.css so Tackle's palette and font win -->
+  <link rel="stylesheet" href="board.css">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <div class="tk-shell">
+    <header class="tk-top">
+      <span class="tk-brand">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M23 16 L23 37" fill="none" stroke="#c25100" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M41 16 L41 37" fill="none" stroke="#c25100" stroke-width="4.5" stroke-linecap="round"/>
+          <circle cx="32" cy="15" r="9" fill="#c25100"/>
+          <circle cx="32" cy="15" r="3.4" fill="#10263d"/>
+          <rect x="23" y="37" width="26" height="7" rx="2.3" fill="#10263d"/>
+          <rect x="20" y="47" width="29" height="7" rx="2.3" fill="#10263d"/>
+          <rect x="17" y="57" width="32" height="7" rx="2.3" fill="#10263d"/>
+        </svg>
+        <span class="tk-brand-name">Tackle</span>
+      </span>
+      <span class="tk-brand-tag">Tackle your tasks. Local-first, no account.</span>
+
+      <span class="tk-spacer"></span>
+
+      <button type="button" class="tk-btn" id="tk-demo" title="Load demo data">Load demo data</button>
+      <button type="button" class="tk-btn" id="tk-export" title="Export board as JSON">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span>Export</span>
+      </button>
+      <button type="button" class="tk-btn" id="tk-import" title="Import board from JSON">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span>Import</span>
+      </button>
+      <button type="button" class="tk-btn" id="tk-theme" title="Switch theme" aria-pressed="false">
+        <span id="tk-theme-icon" aria-hidden="true"></span>
+        <span id="tk-theme-label">Dark</span>
+      </button>
+      <input type="file" id="tk-file" accept="application/json,.json" class="tk-visually-hidden" aria-hidden="true">
+    </header>
+
+    <main class="tk-board-host">
+      <div id="board"></div>
+    </main>
+  </div>
+
+  <!-- board module (identical to the shared /board source) -->
+  <script src="board.js"></script>
+
+  <!-- standalone host: storage adapter, export/import, theme, demo -->
+  <script>
+  (function () {
+    'use strict';
+    var STORE_KEY = 'tackle.board';
+    var THEME_KEY = 'tackle.theme';
+    var DEMO_FLAG = 'tackle.loadDemoOnBoot';
+
+    // ---- theme ----
+    var SUN = '\u2600\uFE0E';   // sun
+    var MOON = '\u263E\uFE0E';  // moon
+    function applyTheme(mode) {
+      document.documentElement.setAttribute('data-theme', mode);
+      var isDark = mode === 'dark';
+      var icon = document.getElementById('tk-theme-icon');
+      var label = document.getElementById('tk-theme-label');
+      var btn = document.getElementById('tk-theme');
+      if (icon) icon.textContent = isDark ? SUN : MOON;
+      if (label) label.textContent = isDark ? 'Light' : 'Dark';
+      if (btn) btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', isDark ? '#0b1c2e' : '#eef2f7');
+    }
+    function initTheme() {
+      var saved = null;
+      try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+      if (saved !== 'light' && saved !== 'dark') {
+        saved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      }
+      applyTheme(saved);
+    }
+    function toggleTheme() {
+      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      applyTheme(next);
+    }
+
+    // ---- storage adapter ----
+    function load() {
+      var raw;
+      try { raw = localStorage.getItem(STORE_KEY); } catch (e) { return null; }
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch (e) { return null; }  // board.normalize() hardens anything odd
+    }
+    function save(blob) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(blob)); } catch (e) {}
+    }
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    function today() {
+      // logical date with a 4 AM rollover, so "overdue" stays sane past midnight
+      var d = new Date();
+      d.setHours(d.getHours() - 4);
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    // ---- small dialog ----
+    function dialog(title, message, opts) {
+      opts = opts || {};
+      var back = document.createElement('div');
+      back.className = 'tk-dialog-back';
+      var box = document.createElement('div');
+      box.className = 'tk-dialog';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      var h = document.createElement('h2'); h.textContent = title;
+      var p = document.createElement('p'); p.textContent = message;
+      var actions = document.createElement('div'); actions.className = 'tk-dialog-actions';
+      function close() { if (back.parentNode) back.parentNode.removeChild(back); document.removeEventListener('keydown', onKey); }
+      function onKey(e) { if (e.key === 'Escape') close(); }
+      if (opts.cancel) {
+        var c = document.createElement('button'); c.className = 'tk-btn'; c.type = 'button';
+        c.textContent = opts.cancel; c.onclick = close; actions.appendChild(c);
+      }
+      var ok = document.createElement('button');
+      ok.className = 'kb-btn kb-primary'; ok.type = 'button';
+      ok.textContent = opts.confirm || 'OK';
+      ok.onclick = function () { close(); if (opts.onConfirm) opts.onConfirm(); };
+      actions.appendChild(ok);
+      box.appendChild(h); box.appendChild(p); box.appendChild(actions);
+      back.appendChild(box);
+      back.addEventListener('mousedown', function (e) { if (e.target === back) close(); });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(back);
+      ok.focus();
+    }
+
+    // ---- export ----
+    function exportBoard() {
+      var raw;
+      try { raw = localStorage.getItem(STORE_KEY); } catch (e) { raw = null; }
+      if (!raw) { dialog('Nothing to export', 'The board is empty. Add a task or load the demo data first.'); return; }
+      var blob = new Blob([raw], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'tackle-' + today() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+
+    // ---- import (with validation) ----
+    function looksLikeBoard(data) {
+      return data && typeof data === 'object' && !Array.isArray(data) &&
+             Array.isArray(data.teams) && Array.isArray(data.tasks);
+    }
+    function importBoard(file) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var data;
+        try { data = JSON.parse(reader.result); }
+        catch (e) { dialog('Import failed', 'That file is not valid JSON.'); return; }
+        if (!looksLikeBoard(data)) {
+          dialog('Import failed', 'That file does not look like a Tackle export. A valid file is a JSON object with "teams" and "tasks" arrays.');
+          return;
+        }
+        dialog('Replace board?', 'Importing will replace the current board with the contents of this file. This cannot be undone.', {
+          confirm: 'Import', cancel: 'Cancel',
+          onConfirm: function () { save(data); location.reload(); }
+        });
+      };
+      reader.onerror = function () { dialog('Import failed', 'The file could not be read.'); };
+      reader.readAsText(file);
+    }
+
+    // ---- demo (drives the board's own onboarding loader; keeps board.js identical) ----
+    function clickOnboardingDemo() {
+      var root = document.getElementById('board');
+      if (!root) return false;
+      var btns = root.querySelectorAll('.kb-btn');
+      for (var i = 0; i < btns.length; i++) {
+        if (btns[i].textContent.trim() === 'Load demo data') { btns[i].click(); return true; }
+      }
+      return false;
+    }
+    function loadDemo() {
+      var hasData = false;
+      try { hasData = !!localStorage.getItem(STORE_KEY); } catch (e) {}
+      if (!hasData) { if (!clickOnboardingDemo()) { try { sessionStorage.setItem(DEMO_FLAG, '1'); } catch (e) {} location.reload(); } return; }
+      dialog('Load demo data?', 'This replaces the current board with sample teams, tracks and tasks. This cannot be undone.', {
+        confirm: 'Load demo', cancel: 'Cancel',
+        onConfirm: function () {
+          try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+          try { sessionStorage.setItem(DEMO_FLAG, '1'); } catch (e) {}
+          location.reload();
+        }
+      });
+    }
+
+    // ---- boot ----
+    initTheme();
+    document.getElementById('tk-theme').addEventListener('click', toggleTheme);
+    document.getElementById('tk-export').addEventListener('click', exportBoard);
+    document.getElementById('tk-demo').addEventListener('click', loadDemo);
+    var fileInput = document.getElementById('tk-file');
+    document.getElementById('tk-import').addEventListener('click', function () { fileInput.value = ''; fileInput.click(); });
+    fileInput.addEventListener('change', function () { if (fileInput.files && fileInput.files[0]) importBoard(fileInput.files[0]); });
+
+    if (window.Board && typeof window.Board.mount === 'function') {
+      window.Board.mount(document.getElementById('board'), { load: load, save: save, today: today });
+    }
+
+    // after a reload requested by "Load demo data", trigger the board's loader once
+    var wantDemo = false;
+    try { wantDemo = sessionStorage.getItem(DEMO_FLAG) === '1'; } catch (e) {}
+    if (wantDemo) { try { sessionStorage.removeItem(DEMO_FLAG); } catch (e) {} clickOnboardingDemo(); }
+  })();
+  </script>
+</body>
+</html>

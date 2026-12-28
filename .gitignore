@@ -1,0 +1,22 @@
+# Dependencies (Tackle ships without a build step; none of these belong in the repo)
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Logs and caches
+*.log
+npm-debug.log*
+.cache/
+
+# Editor and OS cruft
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local environment
+.env
+.env.*

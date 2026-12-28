@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Tackle">
+  <!-- rope draped over the sheave, down both sides into the block -->
+  <path d="M25 19 L25 36" fill="none" stroke="#c25100" stroke-width="4" stroke-linecap="round"/>
+  <path d="M39 19 L39 36" fill="none" stroke="#c25100" stroke-width="4" stroke-linecap="round"/>
+  <!-- sheave: pulley wheel with a navy hub -->
+  <circle cx="32" cy="15" r="9" fill="#c25100"/>
+  <circle cx="32" cy="15" r="3.4" fill="#10263d"/>
+  <!-- block: a fanned stack of board cards -->
+  <rect x="23" y="36" width="26" height="7.5" rx="2.3" fill="#10263d"/>
+  <rect x="20" y="46" width="29" height="7.5" rx="2.3" fill="#10263d"/>
+  <rect x="17" y="56" width="32" height="7.5" rx="2.3" fill="#10263d"/>
+</svg>

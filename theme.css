@@ -1,0 +1,242 @@
+/* Tackle — visual identity.
+   Loaded after board.css so these rules win at equal specificity.
+   board.css draws everything from --kb-* custom properties on .kb-app; this file
+   retargets them to Tackle's palette and font, styles the standalone host chrome,
+   and provides a light (default) and a dark theme. */
+
+/* ---------------- font (bundled, SIL OFL, no CDN) ---------------- */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/inter-latin-variable.woff2') format('woff2');
+}
+
+/* ---------------- tokens: light (default) ---------------- */
+:root {
+  --tk-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+  /* host chrome */
+  --tk-bg:        #eef2f7;  /* pale chart-paper */
+  --tk-surface:   #ffffff;
+  --tk-surface-2: #e7edf4;
+  --tk-ink:       #10263d;  /* deep navy */
+  --tk-ink-soft:  #45607a;
+  --tk-ink-faint: #6b7f95;
+  --tk-rule:      #c4d0de;  /* thin blue-grey */
+  --tk-accent:    #c25100;  /* buoy orange (AA with white text) */
+  --tk-accent-h:  #a84700;
+  --tk-on-accent: #ffffff;
+  --tk-danger:    #c62828;  /* red: overdue / urgent */
+
+  color-scheme: light;
+}
+
+/* ---------------- board palette: light ---------------- */
+.kb-app {
+  --kb-bg:        #eef2f7;
+  --kb-bg-rail:   #e7edf4;
+  --kb-bg-panel:  #ffffff;
+  --kb-bg-card:   #ffffff;
+  --kb-bg-card-h: #f2f6fb;
+  --kb-bg-col:    #e9eef5;
+  --kb-bg-input:  #ffffff;
+  --kb-overlay:   rgba(16,38,61,0.28);
+
+  --kb-ink:       #10263d;
+  --kb-ink-soft:  #45607a;
+  --kb-ink-faint: #6b7f95;
+
+  --kb-rule:      #c4d0de;
+  --kb-rule-soft: #d9e1ec;
+
+  --kb-accent:    #c25100;  /* buoy orange: primary / selected / focus only */
+  --kb-warn:      #b45309;  /* high priority: amber, distinct from the brand orange */
+  --kb-danger:    #c62828;  /* urgent / overdue: red */
+  --kb-ok:        #2f8f5b;
+  --kb-info:      #2f6fb0;
+  --kb-prog:      #b45309;
+
+  --kb-radius:    5px;      /* small corner radius */
+
+  font-family: var(--tk-font);
+}
+
+/* ---------------- board palette: dark (deep navy) ---------------- */
+:root[data-theme="dark"] {
+  --tk-bg:        #0b1c2e;
+  --tk-surface:   #102a40;
+  --tk-surface-2: #0a1826;
+  --tk-ink:       #e8eef6;
+  --tk-ink-soft:  #a6b6c8;
+  --tk-ink-faint: #7488a0;
+  --tk-rule:      #24415c;
+  --tk-accent:    #f58220;
+  --tk-accent-h:  #ff9440;
+  --tk-on-accent: #0b1c2e;
+  --tk-danger:    #ff6b6b;
+  color-scheme: dark;
+}
+:root[data-theme="dark"] .kb-app {
+  --kb-bg:        #0b1c2e;
+  --kb-bg-rail:   #0a1826;
+  --kb-bg-panel:  #102a40;
+  --kb-bg-card:   #13293d;
+  --kb-bg-card-h: #19324a;
+  --kb-bg-col:    #0e2135;
+  --kb-bg-input:  #0c1e30;
+  --kb-overlay:   rgba(0,0,0,0.5);
+
+  --kb-ink:       #e8eef6;
+  --kb-ink-soft:  #a6b6c8;
+  --kb-ink-faint: #7488a0;
+
+  --kb-rule:      #24415c;
+  --kb-rule-soft: #1a3348;
+
+  --kb-accent:    #f58220;
+  --kb-warn:      #e0923c;
+  --kb-danger:    #ff6b6b;
+  --kb-ok:        #5fbf86;
+  --kb-info:      #6aa6e0;
+  --kb-prog:      #e0a44a;
+}
+
+/* ---------------- board: primary button filled with the accent ---------------- */
+.kb-app .kb-btn.kb-primary {
+  background: var(--kb-accent);
+  border-color: var(--kb-accent);
+  color: var(--tk-on-accent);
+}
+.kb-app .kb-btn.kb-primary:hover {
+  background: var(--tk-accent-h);
+  border-color: var(--tk-accent-h);
+}
+.kb-app .kb-btn.kb-primary:disabled {
+  background: var(--kb-rule);
+  border-color: var(--kb-rule);
+  color: var(--kb-ink-faint);
+}
+
+/* overdue must read as red (board.css maps it to --kb-warn; override to danger) */
+.kb-app .kb-card-due.kb-overdue { color: var(--kb-danger); }
+
+/* graph node labels: board.css sets these to serif; Tackle uses one sans font */
+.kb-graph-svg text { font-family: var(--tk-font); }
+
+/* visible buoy-orange focus ring for keyboard users, inside the board and host */
+.kb-app :focus-visible,
+.tk-shell :focus-visible,
+.tk-dialog :focus-visible {
+  outline: 2px solid var(--kb-accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+/* ====================================================================
+   Standalone host chrome (index.html)
+   ==================================================================== */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--tk-font);
+  background: var(--tk-bg);
+  color: var(--tk-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.tk-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.tk-top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--tk-surface);
+  border-bottom: 1px solid var(--tk-rule);
+}
+
+.tk-brand { display: inline-flex; align-items: center; gap: 9px; }
+.tk-brand svg { display: block; width: 26px; height: 26px; }
+.tk-brand-name {
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--tk-ink);
+}
+.tk-brand-tag {
+  font-size: 0.78rem;
+  color: var(--tk-ink-soft);
+  border-left: 1px solid var(--tk-rule);
+  padding-left: 10px;
+  margin-left: 2px;
+}
+@media (max-width: 720px) { .tk-brand-tag { display: none; } }
+
+.tk-spacer { flex: 1 1 auto; }
+
+.tk-btn {
+  font-family: inherit;
+  font-size: 0.83rem;
+  color: var(--tk-ink);
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-rule);
+  border-radius: 5px;
+  padding: 6px 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tk-btn:hover { background: var(--tk-surface-2); border-color: var(--tk-ink-faint); }
+.tk-btn svg { width: 15px; height: 15px; display: block; }
+
+.tk-board-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+}
+/* the board fills the host area; .kb-app is height:100% */
+#board {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------------- dialog (import errors / about) ---------------- */
+.tk-dialog-back {
+  position: fixed;
+  inset: 0;
+  background: var(--kb-overlay, rgba(16,38,61,0.28));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1000;
+}
+.tk-dialog {
+  background: var(--tk-surface);
+  color: var(--tk-ink);
+  border: 1px solid var(--tk-rule);
+  border-radius: 8px;
+  max-width: 420px;
+  width: 100%;
+  padding: 18px 18px 14px;
+  box-shadow: 0 16px 48px rgba(16,38,61,0.22);
+}
+.tk-dialog h2 { margin: 0 0 8px; font-size: 1rem; }
+.tk-dialog p { margin: 0 0 14px; font-size: 0.88rem; color: var(--tk-ink-soft); line-height: 1.5; }
+.tk-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.tk-visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
