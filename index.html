@@ -24,14 +24,14 @@
   <div class="tk-shell">
     <header class="tk-top">
       <span class="tk-brand">
-        <svg viewBox="0 0 64 64" aria-hidden="true">
+        <svg class="tk-logo" viewBox="0 0 64 64" aria-hidden="true">
           <path d="M23 16 L23 37" fill="none" stroke="#c25100" stroke-width="4.5" stroke-linecap="round"/>
           <path d="M41 16 L41 37" fill="none" stroke="#c25100" stroke-width="4.5" stroke-linecap="round"/>
           <circle cx="32" cy="15" r="9" fill="#c25100"/>
-          <circle cx="32" cy="15" r="3.4" fill="#10263d"/>
-          <rect x="23" y="37" width="26" height="7" rx="2.3" fill="#10263d"/>
-          <rect x="20" y="47" width="29" height="7" rx="2.3" fill="#10263d"/>
-          <rect x="17" y="57" width="32" height="7" rx="2.3" fill="#10263d"/>
+          <circle class="tk-logo-ink" cx="32" cy="15" r="3.4"/>
+          <rect class="tk-logo-ink" x="23" y="37" width="26" height="7" rx="2.3"/>
+          <rect class="tk-logo-ink" x="20" y="47" width="29" height="7" rx="2.3"/>
+          <rect class="tk-logo-ink" x="17" y="57" width="32" height="7" rx="2.3"/>
         </svg>
         <span class="tk-brand-name">Tackle</span>
       </span>
@@ -62,6 +62,8 @@
 
   <!-- board module (identical to the shared /board source) -->
   <script src="board.js"></script>
+  <!-- Tackle-only demo data (board.js has no demo of its own) -->
+  <script src="demo.js"></script>
 
   <!-- standalone host: storage adapter, export/import, theme, demo -->
   <script>
@@ -69,7 +71,6 @@
     'use strict';
     var STORE_KEY = 'tackle.board';
     var THEME_KEY = 'tackle.theme';
-    var DEMO_FLAG = 'tackle.loadDemoOnBoot';
 
     // ---- theme ----
     var SUN = '\u2600\uFE0E';   // sun
@@ -112,9 +113,8 @@
     }
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
     function today() {
-      // logical date with a 4 AM rollover, so "overdue" stays sane past midnight
+      // logical date, rolling over at midnight
       var d = new Date();
-      d.setHours(d.getHours() - 4);
       return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     }
 
@@ -165,6 +165,18 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }
 
+    // ---- board emptiness (decides when to warn before replacing) ----
+    function hasContent() {
+      var raw;
+      try { raw = localStorage.getItem(STORE_KEY); } catch (e) { return false; }
+      if (!raw) return false;
+      try {
+        var d = JSON.parse(raw);
+        return !!(d && typeof d === 'object' &&
+          ((Array.isArray(d.teams) && d.teams.length) || (Array.isArray(d.tasks) && d.tasks.length)));
+      } catch (e) { return false; }
+    }
+
     // ---- import (with validation) ----
     function looksLikeBoard(data) {
       return data && typeof data === 'object' && !Array.isArray(data) &&
@@ -180,37 +192,29 @@
           dialog('Import failed', 'That file does not look like a Tackle export. A valid file is a JSON object with "teams" and "tasks" arrays.');
           return;
         }
-        dialog('Replace board?', 'Importing will replace the current board with the contents of this file. This cannot be undone.', {
-          confirm: 'Import', cancel: 'Cancel',
-          onConfirm: function () { save(data); location.reload(); }
-        });
+        var apply = function () { save(data); location.reload(); };
+        if (hasContent()) {
+          dialog('Replace board?', 'Importing will replace the teams and tasks currently on your board with the contents of this file. This cannot be undone.', {
+            confirm: 'Replace', cancel: 'Cancel', onConfirm: apply });
+        } else { apply(); }
       };
       reader.onerror = function () { dialog('Import failed', 'The file could not be read.'); };
       reader.readAsText(file);
     }
 
-    // ---- demo (drives the board's own onboarding loader; keeps board.js identical) ----
-    function clickOnboardingDemo() {
-      var root = document.getElementById('board');
-      if (!root) return false;
-      var btns = root.querySelectorAll('.kb-btn');
-      for (var i = 0; i < btns.length; i++) {
-        if (btns[i].textContent.trim() === 'Load demo data') { btns[i].click(); return true; }
+    // ---- demo data (built by demo.js, saved through the adapter, then reloaded) ----
+    function applyDemo() {
+      if (!window.TackleDemo || typeof window.TackleDemo.build !== 'function') {
+        dialog('Demo unavailable', 'The demo data file did not load.'); return;
       }
-      return false;
+      save(window.TackleDemo.build());
+      location.reload();
     }
     function loadDemo() {
-      var hasData = false;
-      try { hasData = !!localStorage.getItem(STORE_KEY); } catch (e) {}
-      if (!hasData) { if (!clickOnboardingDemo()) { try { sessionStorage.setItem(DEMO_FLAG, '1'); } catch (e) {} location.reload(); } return; }
-      dialog('Load demo data?', 'This replaces the current board with sample teams, tracks and tasks. This cannot be undone.', {
-        confirm: 'Load demo', cancel: 'Cancel',
-        onConfirm: function () {
-          try { localStorage.removeItem(STORE_KEY); } catch (e) {}
-          try { sessionStorage.setItem(DEMO_FLAG, '1'); } catch (e) {}
-          location.reload();
-        }
-      });
+      if (hasContent()) {
+        dialog('Load demo data?', 'This replaces the teams and tasks currently on your board with the sample data. This cannot be undone.', {
+          confirm: 'Replace with demo', cancel: 'Cancel', onConfirm: applyDemo });
+      } else { applyDemo(); }
     }
 
     // ---- boot ----
@@ -225,11 +229,6 @@
     if (window.Board && typeof window.Board.mount === 'function') {
       window.Board.mount(document.getElementById('board'), { load: load, save: save, today: today });
     }
-
-    // after a reload requested by "Load demo data", trigger the board's loader once
-    var wantDemo = false;
-    try { wantDemo = sessionStorage.getItem(DEMO_FLAG) === '1'; } catch (e) {}
-    if (wantDemo) { try { sessionStorage.removeItem(DEMO_FLAG); } catch (e) {} clickOnboardingDemo(); }
   })();
   </script>
 </body>

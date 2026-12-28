@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/logo.svg" width="88" alt="Tackle logo">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" width="88" alt="Tackle logo">
+  </picture>
 </p>
 
 <h1 align="center">Tackle</h1>

@@ -558,8 +558,11 @@
         onclick: function () { startNewTeam(); } }, svgEl('plus', 'kb-i-sm'))
     ]);
 
-    var teamsWrap = h('div', {}, state.teams.map(renderTeam));
+    // New-team editor always opens at the very top, directly under the TEAMS
+    // heading and above every existing team, with no indent.
+    var teamsWrap = h('div', {});
     if (editing && editing.kind === 'team' && editing.mode === 'new') teamsWrap.appendChild(teamEditorRow());
+    state.teams.forEach(function (t) { teamsWrap.appendChild(renderTeam(t)); });
 
     var searchWrap = h('div', { class: 'kb-search-wrap' }, [
       search,
@@ -634,8 +637,11 @@
           onclick: function (e) { e.stopPropagation(); confirmDeleteTrack(team, tr, e.currentTarget); } }, svgEl('trash', 'kb-i-sm'))
       ]);
     });
-    var tracks = h('ul', { class: 'kb-tracks' }, items);
+    // New-track editor opens directly under this team's own Tracks heading,
+    // above its existing tracks (and never under a different team).
+    var tracks = h('ul', { class: 'kb-tracks' });
     if (editing && editing.kind === 'track' && editing.mode === 'new' && editing.teamId === team.id) tracks.appendChild(trackEditorRow());
+    items.forEach(function (it) { tracks.appendChild(it); });
 
     return h('div', { class: 'kb-team' + (team.collapsed ? ' kb-collapsed' : '') }, [head, tracksHead, tracks]);
   }
@@ -703,7 +709,7 @@
     var ed = editing; if (!ed) return;
     var name = clamp((ed.name || '').trim(), 40);
     if (!name) { cancelEdit(); return; }
-    if (ed.mode === 'new') state.teams.push({ id: uid('team'), name: name, color: ed.color, collapsed: false, tracks: [] });
+    if (ed.mode === 'new') state.teams.unshift({ id: uid('team'), name: name, color: ed.color, collapsed: false, tracks: [] });
     else { var tm = teamById(ed.teamId); if (tm) { tm.name = name; tm.color = ed.color; } }
     editing = null; commit();
   }
@@ -715,7 +721,7 @@
     var key = uniqueKey(escapeKey((ed.key || '').trim() || name), ed.mode === 'edit' ? ed.trackId : null);
     if (ed.mode === 'new') {
       var tr = { id: uid('track'), name: name, key: key, icon: trackIconName(ed.icon), nextNum: 1 };
-      tm.tracks.push(tr);
+      tm.tracks.unshift(tr);
       state.ui.trackId = tr.id; state.ui.special = null;
     } else {
       var tr2 = findTrack(state, ed.trackId); if (tr2) { tr2.name = name; tr2.key = key; tr2.icon = trackIconName(ed.icon); }
@@ -853,10 +859,9 @@
   function renderOnboarding() {
     return h('div', { class: 'kb-empty' }, [
       h('p', { class: 'kb-empty-title', text: 'An empty board' }),
-      h('p', { class: 'kb-empty-sub', text: 'Add a team and a track from the sidebar, or start with sample data to see how it works.' }),
-      h('div', { class: 'kb-row', style: 'max-width:280px;margin:0 auto' }, [
-        h('button', { class: 'kb-btn kb-primary', onclick: function () { loadDemo(); } }, 'Load demo data'),
-        h('button', { class: 'kb-btn', onclick: function () { startNewTeam(); } }, 'Add a team')
+      h('p', { class: 'kb-empty-sub', text: 'Add a team to get started.' }),
+      h('div', { class: 'kb-row', style: 'max-width:200px;margin:0 auto' }, [
+        h('button', { class: 'kb-btn kb-primary', onclick: function () { startNewTeam(); } }, 'Add a team')
       ])
     ]);
   }
@@ -1841,91 +1846,6 @@
   }
 
   // ------------------------------------------------------------------ demo data
-
-  function loadDemo() {
-    var teamA = { id: uid('team'), name: 'Product', color: TEAM_COLORS[2], collapsed: false, tracks: [] };
-    var teamB = { id: uid('team'), name: 'Platform', color: TEAM_COLORS[3], collapsed: false, tracks: [] };
-    var web = { id: uid('track'), name: 'Website', key: 'WEB', icon: 'globe', nextNum: 1 };
-    var app = { id: uid('track'), name: 'Mobile App', key: 'APP', icon: 'rocket', nextNum: 1 };
-    var api = { id: uid('track'), name: 'API', key: 'API', icon: 'code', nextNum: 1 };
-    teamA.tracks.push(web, app);
-    teamB.tracks.push(api);
-    state.teams.push(teamA, teamB);
-    state.assignees = ['Me', 'Sam', 'Alex', 'Jordan'];
-    state.labels = [
-      { name: 'bug', color: '#c96a5a' }, { name: 'feature', color: '#8fb07a' },
-      { name: 'design', color: '#b07a9b' }, { name: 'infra', color: '#7aa2c9' }
-    ];
-
-    var t = todayStr();
-    var demo = [
-      // WEB
-      { track: web, title: 'Redesign the marketing landing page', status: 'inprogress', priority: 'high', assignee: 'Sam', due: addDays(t, 3), labels: ['design', 'feature'],
-        desc: 'New hero, clearer value prop, and a pricing section that actually converts.',
-        subs: [['Hero copy', true], ['Pricing table', false], ['Mobile layout', false], ['Final review', false]], comments: 1 },
-      { track: web, title: 'Fix nav flicker on first paint', status: 'todo', priority: 'medium', assignee: 'Me', due: addDays(t, -2), labels: ['bug'],
-        desc: 'The top nav jumps once fonts load. Reserve space or preload.', subs: [], comments: 0 },
-      { track: web, title: 'Add dark-mode toggle', status: 'backlog', priority: 'low', assignee: null, due: null, labels: ['feature'], desc: '', subs: [], comments: 0 },
-      { track: web, title: 'Audit page weight', status: 'inreview', priority: 'medium', assignee: 'Alex', due: addDays(t, 1), labels: ['infra'], desc: 'Images are 2.1 MB on the home page.', subs: [['Compress images', true], ['Defer scripts', true]], comments: 2 },
-      { track: web, title: 'Ship cookie banner', status: 'done', priority: 'medium', assignee: 'Sam', due: addDays(t, -5), labels: [], desc: '', subs: [], comments: 0 },
-      { track: web, title: 'Old jQuery carousel', status: 'cancelled', priority: 'none', assignee: null, due: null, labels: [], desc: 'Dropped in favour of CSS scroll-snap.', subs: [], comments: 0 },
-      // APP
-      { track: app, title: 'Offline draft sync', status: 'inprogress', priority: 'urgent', assignee: 'Jordan', due: addDays(t, 2), labels: ['feature'], desc: 'Drafts must survive airplane mode.', subs: [['Queue writes', true], ['Conflict resolution', false]], comments: 3 },
-      { track: app, title: 'Crash on rotate (Android 13)', status: 'todo', priority: 'high', assignee: 'Me', due: addDays(t, 0), labels: ['bug'], desc: '', subs: [], comments: 1 },
-      { track: app, title: 'Onboarding carousel', status: 'backlog', priority: 'low', assignee: null, due: null, labels: ['design'], desc: '', subs: [], comments: 0 },
-      { track: app, title: 'Push notification opt-in', status: 'inreview', priority: 'medium', assignee: 'Alex', due: addDays(t, 4), labels: ['feature'], desc: '', subs: [], comments: 0 },
-      // API
-      { track: api, title: 'Rate-limit the public endpoints', status: 'todo', priority: 'high', assignee: 'Jordan', due: addDays(t, 6), labels: ['infra'], desc: 'Token bucket, 100 req/min per key.', subs: [['Design', true], ['Implement', false], ['Load test', false]], comments: 0 },
-      { track: api, title: 'Deprecate v1 auth', status: 'backlog', priority: 'medium', assignee: null, due: null, labels: ['infra'], desc: '', subs: [], comments: 0 },
-      { track: api, title: 'OpenAPI spec drift', status: 'inprogress', priority: 'medium', assignee: 'Me', due: addDays(t, -1), labels: ['bug'], desc: '', subs: [], comments: 1 }
-    ];
-
-    var created = {};
-    demo.forEach(function (d, i) {
-      var tr = d.track;
-      var num = tr.nextNum; tr.nextNum++;
-      var task = normalizeTask({
-        id: uid('task'), trackId: tr.id, num: num, title: d.title, description: d.desc || '',
-        status: d.status, priority: d.priority, assignee: d.assignee, due: d.due,
-        labels: (d.labels || []).map(function (ln) {
-          var m = state.labels.filter(function (l) { return l.name === ln; })[0];
-          return m ? { name: m.name, color: m.color } : { name: ln, color: LABEL_COLORS[0] };
-        }),
-        subtasks: (d.subs || []).map(function (s) { return { id: uid('sub'), title: s[0], done: s[1] }; }),
-        comments: makeComments(d.comments || 0),
-        order: i + 1
-      });
-      state.tasks.push(task);
-      created[d.title] = task;
-    });
-
-    // A couple of blocker links to make the graph interesting.
-    link(created, 'Audit page weight', 'Redesign the marketing landing page');
-    link(created, 'Push notification opt-in', 'Offline draft sync');
-    link(created, 'Rate-limit the public endpoints', 'OpenAPI spec drift');
-
-    state.ui.trackId = web.id;
-    state.ui.special = null;
-    commit();
-  }
-
-  function link(created, fromTitle, blockerTitle) {
-    var a = created[fromTitle], b = created[blockerTitle];
-    if (a && b && !wouldCycle(a.id, b.id)) a.blockedBy.push(b.id);
-  }
-  function makeComments(n) {
-    var out = [];
-    var authors = ['Sam', 'Alex', 'Jordan'];
-    var texts = ['Started on this.', 'Can we bump the priority?', 'Blocked until the API lands.', 'Looks good to me.', 'Needs a second pass.'];
-    for (var i = 0; i < n; i++) out.push({ id: uid('cmt'), author: authors[i % authors.length], text: texts[i % texts.length], at: new Date(Date.now() - i * 3600e3).toISOString() });
-    return out;
-  }
-  function addDays(iso, n) {
-    var p = iso.split('-');
-    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
-    d.setDate(d.getDate() + n);
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  }
 
   // ------------------------------------------------------------------ modal
 

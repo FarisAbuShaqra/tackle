@@ -29,6 +29,7 @@
   --tk-accent-h:  #a84700;
   --tk-on-accent: #ffffff;
   --tk-danger:    #c62828;  /* red: overdue / urgent */
+  --tk-logo-ink:  #10263d;  /* logo block/hub: navy on a light header */
 
   color-scheme: light;
 }
@@ -76,6 +77,7 @@
   --tk-accent-h:  #ff9440;
   --tk-on-accent: #0b1c2e;
   --tk-danger:    #ff6b6b;
+  --tk-logo-ink:  #eef2f7;  /* logo block/hub: light on a dark header */
   color-scheme: dark;
 }
 :root[data-theme="dark"] .kb-app {
@@ -167,6 +169,8 @@ body {
 
 .tk-brand { display: inline-flex; align-items: center; gap: 9px; }
 .tk-brand svg { display: block; width: 26px; height: 26px; }
+/* logo's block and hub adapt to the header: navy on light, light on dark */
+.tk-logo .tk-logo-ink { fill: var(--tk-logo-ink); }
 .tk-brand-name {
   font-size: 1.02rem;
   font-weight: 700;
